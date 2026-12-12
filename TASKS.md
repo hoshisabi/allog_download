@@ -224,8 +224,10 @@ Migration impact on existing users (all Windows as of 2025-05-05):
 - [x] Single-file distribution profile (win-x64)
 - [x] Raw `.exe` attached to GitHub releases (self-contained; no unzipping required)
 - [ ] First-run experience (explain credentials, delay, output defaults)
+- [ ] **Microsoft Store distribution** — register MS Partner Center developer account ($19 fee) and package MSIX for seamless SmartScreen-free installs & auto-updates
+- [ ] **itch.io project page & distribution** — create game/tool page with screenshots and setup notes for TTRPG community downloads (optional: automate uploads via `butler` in GitHub Actions)
 - [ ] MSIX installer packaging
-- [ ] Code signing certificate — SmartScreen will warn on unsigned binaries regardless of packaging format; a cert is a prerequisite for a smooth installer experience
+- [ ] Code signing certificate — evaluate SignPath.io (free for OSS) or standard cert if needed outside Store
 - [ ] **Update notification** *(medium priority)* — on startup, check the GitHub releases API for a newer version and surface a non-blocking hint in the status bar or About dialog; no auto-install, just awareness
 
 ---
