@@ -78,21 +78,18 @@ public static class AdditionalSiteDataJson
     public static async Task SaveLocationsAsync(string outputFolder, LocationsFileDto dto, CancellationToken ct = default)
     {
         Directory.CreateDirectory(outputFolder);
-        await using var fs = File.Create(LocationsPath(outputFolder));
-        await JsonSerializer.SerializeAsync(fs, dto, WriteOptions, ct);
+        await AtomicFile.WriteAsync(LocationsPath(outputFolder), fs => JsonSerializer.SerializeAsync(fs, dto, WriteOptions, ct));
     }
 
     public static async Task SavePlayerDmsAsync(string outputFolder, PlayerDmsFileDto dto, CancellationToken ct = default)
     {
         Directory.CreateDirectory(outputFolder);
-        await using var fs = File.Create(PlayerDmsPath(outputFolder));
-        await JsonSerializer.SerializeAsync(fs, dto, WriteOptions, ct);
+        await AtomicFile.WriteAsync(PlayerDmsPath(outputFolder), fs => JsonSerializer.SerializeAsync(fs, dto, WriteOptions, ct));
     }
 
     public static async Task SaveCampaignsAsync(string outputFolder, CampaignsFileDto dto, CancellationToken ct = default)
     {
         Directory.CreateDirectory(outputFolder);
-        await using var fs = File.Create(CampaignsPath(outputFolder));
-        await JsonSerializer.SerializeAsync(fs, dto, WriteOptions, ct);
+        await AtomicFile.WriteAsync(CampaignsPath(outputFolder), fs => JsonSerializer.SerializeAsync(fs, dto, WriteOptions, ct));
     }
 }

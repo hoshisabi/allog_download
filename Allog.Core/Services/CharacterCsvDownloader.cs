@@ -62,7 +62,7 @@ public sealed class CharacterCsvDownloader
             });
 
             var path = Path.Combine(characterDataDirectory, $"character_{id}.csv");
-            var (ok, errCode) = await TryDownloadCsvToPathAsync(client, userId, id, path, ct);
+            var (ok, error) = await TryDownloadCsvToPathAsync(client, userId, id, path, ct);
             if (!ok)
             {
                 failed++;
@@ -73,7 +73,7 @@ public sealed class CharacterCsvDownloader
                     Characters = charactersForUiSnapshot,
                     CsvIndex = i + 1,
                     CsvCount = total,
-                    Detail = $"CSV for character {id}: HTTP {errCode} (skipped)."
+                    Detail = $"CSV for character {id}: {error} (skipped)."
                 });
             }
 
@@ -105,9 +105,9 @@ public sealed class CharacterCsvDownloader
         return ok;
     }
 
-    /// <summary>Writes the CSV response body to <paramref name="filePath"/>.</summary>
-    /// <returns><c>(true, 0)</c> on success; otherwise <c>(false, HTTP status)</c>.</returns>
-    private static async Task<(bool Ok, int StatusCode)> TryDownloadCsvToPathAsync(
+    /// <summary>Writes the CSV response body to <paramref name="filePath"/>. An existing file is only replaced by a complete CSV.</summary>
+    /// <returns><c>(true, "")</c> on success; otherwise <c>(false, reason)</c>.</returns>
+    private static async Task<(bool Ok, string Error)> TryDownloadCsvToPathAsync(
         HttpClient client,
         string userId,
         string characterId,
@@ -123,11 +123,14 @@ public sealed class CharacterCsvDownloader
 
         using var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!resp.IsSuccessStatusCode)
-            return (false, (int)resp.StatusCode);
+            return (false, $"HTTP {(int)resp.StatusCode}");
 
-        await using var fs = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None);
-        await resp.Content.CopyToAsync(fs, ct);
-        return (true, 0);
+        // The site answers some refused requests by redirecting to a normal page, which arrives as 200 with HTML.
+        if (string.Equals(resp.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase))
+            return (false, "the site sent a web page instead of a CSV");
+
+        await AtomicFile.WriteAsync(filePath, fs => resp.Content.CopyToAsync(fs, ct));
+        return (true, string.Empty);
     }
 
     /// <summary>

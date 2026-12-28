@@ -12,4 +12,5 @@ public sealed class DmSessionMagicItem
     public string? Table { get; set; }
     public string? TableResult { get; set; }
     public bool CountsTowardLimit { get; set; }
+    public string? Notes { get; set; }
 }

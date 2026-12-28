@@ -55,7 +55,6 @@ public static class DmSessionJsonFile
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(sessions);
 
-        await using var fs = File.Create(path);
-        await JsonSerializer.SerializeAsync(fs, sessions, WriteOptions, ct);
+        await AtomicFile.WriteAsync(path, fs => JsonSerializer.SerializeAsync(fs, sessions, WriteOptions, ct));
     }
 }

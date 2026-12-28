@@ -31,7 +31,7 @@ public sealed class DmSessionScraper
     /// Saves progress to <paramref name="outputPath"/> after the list phase and after each detail fetch.
     /// </summary>
     /// <param name="skipDetailPages">If true, stops after the list phase (no per-session show pages).</param>
-    /// <param name="onlyFetchMissingDetailPages">If true, only sessions with <see cref="DmSessionRecord.DetailFetched"/> == false are fetched; if false, every session is fetched.</param>
+    /// <param name="onlyFetchMissingDetailPages">If true, only sessions with <see cref="DmSessionRecord.NeedsDetail"/> are fetched; if false, every session is fetched.</param>
     public async Task<IReadOnlyDictionary<string, DmSessionRecord>> ScrapeAsync(
         string outputPath,
         double delaySeconds = 0.25,
@@ -73,20 +73,12 @@ public sealed class DmSessionScraper
             using var resp = await client.GetAsync(url, ct);
 
             if (!resp.IsSuccessStatusCode)
-            {
-                progress?.Report(new DmSessionScrapeReport
-                {
-                    Phase = DmSessionScrapePhase.ScrapingList,
-                    CurrentPage = page,
-                    TotalPages = maxPage,
-                    SessionCount = sessions.Count,
-                    Detail = $"Page {page} of {maxPage}: HTTP {(int)resp.StatusCode}; skipped."
-                });
-                continue;
-            }
+                throw ListPageFailure($"page {page} of {maxPage} returned HTTP {(int)resp.StatusCode}");
 
             var html = await resp.Content.ReadAsStringAsync(ct);
             var parsed = ParseListPage(html, sessions);
+            if (parsed == 0 && (maxPage > 1 || sessions.Count > 0))
+                throw ListPageFailure($"page {page} of {maxPage} had no sessions on it; the site may have changed");
 
             progress?.Report(new DmSessionScrapeReport
             {
@@ -125,7 +117,7 @@ public sealed class DmSessionScraper
         }
 
         var toFetch = onlyFetchMissingDetailPages
-            ? sessions.Values.Where(s => !s.DetailFetched).ToList()
+            ? sessions.Values.Where(s => s.NeedsDetail).ToList()
             : sessions.Values.ToList();
         var fetched = 0;
 
@@ -149,7 +141,7 @@ public sealed class DmSessionScraper
             ct.ThrowIfCancellationRequested();
 
             var session = toFetch[i];
-            var (ok, errCode) = await TryFetchDetailPageAsync(client, userId, session, ct);
+            var (ok, error) = await TryFetchDetailPageAsync(client, userId, session, ct);
 
             if (!ok)
             {
@@ -159,7 +151,7 @@ public sealed class DmSessionScraper
                     SessionCount = sessions.Count,
                     DetailsFetched = fetched,
                     DetailsTotal = toFetch.Count,
-                    Detail = $"Session {session.Id} ({session.AdventureTitle}): HTTP {errCode}; skipped."
+                    Detail = $"Session {session.Id} ({session.AdventureTitle}): {error}; skipped."
                 });
             }
             else
@@ -300,7 +292,7 @@ public sealed class DmSessionScraper
             DetailFetched = false,
         };
 
-    private static async Task<(bool Ok, int StatusCode)> TryFetchDetailPageAsync(
+    private static async Task<(bool Ok, string Error)> TryFetchDetailPageAsync(
         System.Net.Http.HttpClient client,
         string userId,
         DmSessionRecord session,
@@ -309,12 +301,16 @@ public sealed class DmSessionScraper
         var url = $"https://www.adventurersleaguelog.com/users/{userId}/dm_log_entries/{Uri.EscapeDataString(session.Id)}";
         using var resp = await client.GetAsync(url, ct);
         if (!resp.IsSuccessStatusCode)
-            return (false, (int)resp.StatusCode);
+            return (false, $"HTTP {(int)resp.StatusCode}");
 
         var html = await resp.Content.ReadAsStringAsync(ct);
-        ParseDetailPage(html, session);
-        return (true, 0);
+        return ParseDetailPage(html, session)
+            ? (true, string.Empty)
+            : (false, "the site sent a different page");
     }
+
+    private static InvalidOperationException ListPageFailure(string reason) =>
+        new($"Couldn't read the whole DM session list: {reason}. Nothing was saved; your existing file is unchanged.");
 
     // ── Pagination ────────────────────────────────────────────────────────────
 
@@ -323,7 +319,7 @@ public sealed class DmSessionScraper
         var url = $"https://www.adventurersleaguelog.com/users/{userId}/dm_log_entries?page=1";
         using var resp = await client.GetAsync(url, ct);
         if (!resp.IsSuccessStatusCode)
-            return 1;
+            throw ListPageFailure($"page 1 returned HTTP {(int)resp.StatusCode}");
 
         var html = await resp.Content.ReadAsStringAsync(ct);
         var doc = new HtmlDocument();
@@ -427,11 +423,15 @@ public sealed class DmSessionScraper
 
     /// <summary>
     /// Parses the show page for a single DM session and populates <paramref name="record"/>'s detail fields.
+    /// Returns false and leaves the record alone when the page isn't a session page.
     /// </summary>
-    private static void ParseDetailPage(string html, DmSessionRecord record)
+    private static bool ParseDetailPage(string html, DmSessionRecord record)
     {
         var doc = new HtmlDocument();
         doc.LoadHtml(html);
+
+        if (doc.DocumentNode.SelectSingleNode("//div[contains(@class,'form-group')]//strong[normalize-space()='Adventure Title']") == null)
+            return false;
 
         record.AdventureTitle      = ParseLabeledField(doc, "Adventure Title") ?? record.AdventureTitle;
         record.SessionNum          = ParseLabeledField(doc, "Session")         ?? record.SessionNum;
@@ -449,6 +449,7 @@ public sealed class DmSessionScraper
 
         record.MagicItems = ParseMagicItemsTable(doc);
         record.DetailFetched = true;
+        return true;
     }
 
     /// <summary>
@@ -472,6 +473,7 @@ public sealed class DmSessionScraper
     /// <summary>
     /// Parses the magic items table on the detail page.
     /// Columns: Character, Name, Rarity, Location, Table, Result, Counts? (Character column present when @character is nil, which is always the case on the DM session show page).
+    /// The site's table has no tbody, and an item with notes is followed by a row holding only the notes in one wide cell.
     /// </summary>
     private static List<DmSessionMagicItem>? ParseMagicItemsTable(HtmlDocument doc)
     {
@@ -501,13 +503,20 @@ public sealed class DmSessionScraper
         if (magicTable == null || columnIndex == null) return null;
 
         var items = new List<DmSessionMagicItem>();
-        var rows = magicTable.SelectNodes(".//tbody//tr");
-        if (rows == null) return items;
+        var rows = magicTable.SelectNodes(".//tr");
+        if (rows == null) return null;
 
         foreach (var row in rows)
         {
             var cells = row.SelectNodes(".//td");
             if (cells == null || cells.Count == 0) continue;
+
+            if (cells.Count == 1 && cells[0].GetAttributeValue("colspan", 1) > 1)
+            {
+                if (items.Count > 0)
+                    items[^1].Notes = NullIfEmpty(CleanText(cells[0].InnerText));
+                continue;
+            }
 
             string? Get(string header) =>
                 columnIndex.TryGetValue(header, out var idx) && idx < cells.Count

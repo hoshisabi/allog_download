@@ -81,7 +81,6 @@ public static class CharacterJsonFile
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(characters);
 
-        await using var fs = File.Create(path);
-        await JsonSerializer.SerializeAsync(fs, characters, WriteOptions, ct);
+        await AtomicFile.WriteAsync(path, fs => JsonSerializer.SerializeAsync(fs, characters, WriteOptions, ct));
     }
 }

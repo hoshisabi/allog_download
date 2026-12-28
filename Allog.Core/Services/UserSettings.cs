@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Text.Json.Serialization;
 
 namespace Adventure_League_Log_Downloader.Services;
 
@@ -23,8 +24,12 @@ public sealed class UserSettings
     public bool SkipCharacterCsvs { get; set; }
 
     /// <summary>
-    /// When true (and <see cref="SkipCharacterCsvs"/> is false), bulk CSV download only runs for characters with no local CSV file.
+    /// When true (and <see cref="SkipCharacterCsvs"/> is false), bulk CSV download only runs for characters with no local CSV file,
+    /// so new sessions on characters that already have one are not picked up. Off by default.
+    /// Stored under a new name since 0.3.0: before that it was on by default and saved either way, so an old
+    /// <c>downloadOnlyMissingCharacterCsvs</c> value doesn't show what the user chose and is ignored.
     /// </summary>
+    [JsonPropertyName("skipExistingCharacterCsvs")]
     public bool DownloadOnlyMissingCharacterCsvs { get; set; }
 
     /// <summary>
@@ -51,7 +56,6 @@ public sealed class UserSettings
             DelaySeconds = 0.25,
             OutputFolder = DefaultDataFolder,
             OutputFileName = "characters.json",
-            DownloadOnlyMissingCharacterCsvs = true,
             DownloadOnlyMissingDmSessionDetails = true,
         };
     }

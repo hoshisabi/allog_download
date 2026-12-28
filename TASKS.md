@@ -6,6 +6,32 @@ Checked items are completed. Unchecked are pending.
 
 ---
 
+## Active: finish v0.3.0
+
+**Decision (2026-12-28):** finish the C# app and release it, then start a separate static web app (TypeScript, data kept in the browser) for logging sessions. The C# app's long-term job is getting data out of AdventurersLeagueLog.com, which a page on another domain can't read.
+
+Only this section is active. **Every other unchecked item in this file is parked:** kept for later, not dropped.
+
+- [x] R1. DM session magic items: read the item table on the DM session page. Of 600 saved sessions, 72 have an empty `magicItems`, 49 of them with items in the list view. The site's table (`magic_items/_list.erb`) has no `<tbody>` and the parser requires one. The next download fetches the affected sessions again. Item notes are now kept too
+- [x] R2. Refresh character CSVs by default. The default was "only missing", so new sessions on a character that already had a CSV weren't downloaded. Existing users get the new default once: the setting is stored under a new name, because the old default was saved for everyone
+- [x] R3. Keep saved data when a download fails: don't replace the character list with an empty or partial one, and don't leave partial or non-CSV files behind. A list page that fails or comes back empty now stops the download before anything is saved
+- [ ] R4. Check against the live site: full character download, DM sessions with item details, Moonsea Codex import file. *Done 2026-12-28: 65 of 65 character CSVs; 600 DM sessions, 72 with items (75 items, 28 with notes), none left with an empty list; CSV export has all 600 rows. All 600 match the site's own print page (`/dm_log_entries/print`, one unpaged list) on every field it shows. Left: Moonsea Codex import file*
+- [ ] R5. Verify UI cleanup (details in section 2)
+- [x] R6. README: what v0.3.0 adds, and that Windows may warn about an unsigned app
+- [ ] R7. Merge the HtmlAgilityPack update (PR #44), then tag `v0.3.0`
+- [ ] *(optional)* Moonsea Codex import level (details in section 6)
+
+**Parked until the web app exists**
+- [ ] Export for the web app: one zip with `characters.json`, the original character CSVs, `dm_sessions.json`, `locations.json`, `player_dms.json`, `campaigns.json`, and a format version. DM sessions not assigned to a character (352 of 600 in one real data set) aren't in any character CSV
+
+**Parked, with reasons**
+- Avalonia app (7b Phase C), MVVM and dependency injection (7): the web app covers non-Windows users, and the CLI already runs on Linux
+- Microsoft Store, MSIX, itch.io, code signing (8)
+- Markdown and PDF export (6, 12): Markdown export is planned for the web app; it may come back here later
+- AL Service Rewards tracker (11): may fit the web app better
+
+---
+
 ## 1) Project setup and foundations (C#)
 - [x] Create WPF project targeting `net10.0-windows` and set up namespaces
 - [x] Add HtmlAgilityPack for HTML parsing
@@ -72,7 +98,7 @@ The site's HTML structure is the only interface this tool has. When it changes, 
 ---
 
 ## 5) Data: downloading and parsing (port from Python)
-- [ ] **Per-character session log downloads** (detailed pages per character) — *needed for full MSC/Markdown export (gold, downtime, magic items)*
+- [ ] **Per-character session log downloads** (detailed pages per character) — *the character CSVs already include gold, downtime, and magic items, so this is only needed for something the CSV leaves out*
 - [x] DM session list scraping (`dmsession_list.py` → C#) — `DmSessionScraper` + **DM Sessions…** window → `dm_sessions.json`
 - [ ] CSV ingest parity where Python scripts relied on downloaded CSVs as input
 
