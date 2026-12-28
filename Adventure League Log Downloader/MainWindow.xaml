@@ -142,7 +142,7 @@
                               Unchecked="OnSkipCharacterCsvsChanged"/>
                     <CheckBox x:Name="OnlyMissingCharacterCsvsCheckBox"
                               TabIndex="2"
-                              Content="When downloading CSVs, only fetch when the file is _missing"/>
+                              Content="Only fetch _missing CSVs (faster; skips new sessions on characters you already have)"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal"

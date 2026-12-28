@@ -102,7 +102,7 @@ For scripts, or to skip saving a login, any command that signs in also accepts t
 
 ```bash
 allog characters                  # character list + CSVs, using the desktop app's settings
-allog characters --csv missing    # only CSVs you don't have yet
+allog characters --csv missing    # only CSVs you don't have yet; existing ones aren't updated
 allog characters --csv skip       # list only
 allog characters --output ~/AL/characters.json
 ```
@@ -110,7 +110,7 @@ allog characters --output ~/AL/characters.json
 | Option | Default |
 |---|---|
 | `--output PATH` | the desktop app's data location: `%AppData%\AllogDownloader\characters.json` on Windows, `~/.config/AllogDownloader/characters.json` on macOS and Linux. Character CSVs go in the same folder |
-| `--csv skip\|missing\|all` | the desktop app's setting (`missing` until you change it) |
+| `--csv skip\|missing\|all` | the desktop app's setting (`all` until you change it) |
 | `--delay SECONDS` | the desktop app's setting (0.25): the pause between requests to the site |
 | `--quiet` | off; with it, only the summary and errors are printed |
 
@@ -123,7 +123,7 @@ Exit codes: `0` ok, `1` error (for example a failed sign-in), `2` no login or ba
 A weekly cron job, using the saved login:
 
 ```cron
-0 6 * * 1  $HOME/.local/bin/allog characters --csv missing --quiet
+0 6 * * 1  $HOME/.local/bin/allog characters --csv all --quiet
 ```
 
 `allog --help` and `allog characters --help` list everything.

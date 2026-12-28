@@ -54,9 +54,7 @@ public sealed class SettingsService : ISettingsService
             using var doc = JsonDocument.Parse(text);
             var loaded = JsonSerializer.Deserialize<UserSettings>(text, _jsonOptions) ?? UserSettings.CreateDefaults();
 
-            // Older settings files omit these keys; default is "only download missing" for both flows.
-            if (!doc.RootElement.TryGetProperty("downloadOnlyMissingCharacterCsvs", out _))
-                loaded.DownloadOnlyMissingCharacterCsvs = true;
+            // Older settings files omit this key; the default is on.
             if (!doc.RootElement.TryGetProperty("downloadOnlyMissingDmSessionDetails", out _))
                 loaded.DownloadOnlyMissingDmSessionDetails = true;
 
