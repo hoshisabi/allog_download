@@ -9,9 +9,23 @@ The primary deliverable. A native Windows GUI app built on .NET 10.
 ### Features
 - Native Windows authentication via Credential Manager
 - Scrapes character lists and logs directly from AdventurersLeagueLog.com
-- Export to JSON (more formats coming)
-- Per-character CSV downloads and a merged session log workbook CSV
+- Saves the character list as JSON, and each character's log as the site's own CSV
+- Merges the character CSVs into one session log workbook CSV
+- Downloads DM sessions, including magic item details, to JSON and CSV
 - Hand a character off to [Moonsea Codex](https://moonseacodex.com/)
+
+### Downloading your data
+
+- **Download** in the main window saves your character list and refreshes every character's CSV. To fetch only characters that don't have a CSV yet, tick **Only fetch missing CSVs**; new sessions on characters you already have are then skipped.
+- **DM Sessions…** saves your DM log to `dm_sessions.json`. **Export CSV** there writes `dm_sessions.csv`, one row per session.
+- **More data…** saves your locations, DMs, and campaigns.
+- Files go to `%AppData%\AllogDownloader` unless you change **Options → Data location**.
+- If a page of the character or DM session list can't be loaded, the download stops with a message and your saved list stays as it was.
+
+### Upgrading from v0.2.0
+
+- **Only fetch missing CSVs** is now off by default, and is turned off once when you upgrade. Tick it again if you want it.
+- v0.2.0 saved DM sessions without their magic item details. The next **DM Sessions… → Download** fetches those sessions again, unless **List only** is ticked.
 
 ### Moonsea Codex import
 
@@ -35,12 +49,15 @@ The app never sees your MSC login. Things to know about MSC's importer:
 
 Official builds are published on **[Releases](https://github.com/hoshisabi/allog_download/releases)**. On the release page, under *Assets*:
 
-- **`AdventurersLeagueLogDownloader-vX.X.X-win-x64-selfcontained.zip`** — larger file, includes the .NET runtime. Use this if unsure.
+- **`AdventurersLeagueLogDownloader-win-x64.exe`** — the app as a single file, nothing to unzip. Includes the .NET runtime. Use this if unsure.
+- **`AdventurersLeagueLogDownloader-vX.X.X-win-x64-selfcontained.zip`** — the same app in a ZIP.
 - **`AdventurersLeagueLogDownloader-vX.X.X-win-x64-framework.zip`** — smaller file. Requires [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) for Windows x64 installed first.
 
 **Requirements:** Windows 64-bit only.
 
-Extract the ZIP to a folder you keep (e.g. `Documents\AllogDownloader`) and double-click `Adventure League Log Downloader.exe`.
+Save the `.exe` in a folder you keep (e.g. `Documents\AllogDownloader`) and double-click it. For a ZIP, extract it there and double-click `Adventure League Log Downloader.exe`.
+
+The app isn't code-signed, so Windows may show **Windows protected your PC** the first time. If you downloaded it from the Releases page above, choose **More info → Run anyway**.
 
 **Credentials:** how stored passwords are handled (including limitations) is documented in [`SECURITY.md`](SECURITY.md).
 

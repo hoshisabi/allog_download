@@ -17,7 +17,7 @@ Only this section is active. **Every other unchecked item in this file is parked
 - [x] R3. Keep saved data when a download fails: don't replace the character list with an empty or partial one, and don't leave partial or non-CSV files behind. A list page that fails or comes back empty now stops the download before anything is saved
 - [ ] R4. Check against the live site: full character download, DM sessions with item details, Moonsea Codex import file. *Done 2026-12-28: 65 of 65 character CSVs; 600 DM sessions, 72 with items (75 items, 28 with notes), none left with an empty list; CSV export has all 600 rows. All 600 match the site's own print page (`/dm_log_entries/print`, one unpaged list) on every field it shows. Left: Moonsea Codex import file*
 - [ ] R5. Verify UI cleanup (details in section 2)
-- [ ] R6. README: what v0.3.0 adds, and that Windows may warn about an unsigned app
+- [x] R6. README: what v0.3.0 adds, and that Windows may warn about an unsigned app
 - [ ] R7. Merge the HtmlAgilityPack update (PR #44), then tag `v0.3.0`
 - [ ] *(optional)* Moonsea Codex import level (details in section 6)
 
