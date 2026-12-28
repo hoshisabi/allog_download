@@ -31,7 +31,7 @@ public sealed class DmSessionScraper
     /// Saves progress to <paramref name="outputPath"/> after the list phase and after each detail fetch.
     /// </summary>
     /// <param name="skipDetailPages">If true, stops after the list phase (no per-session show pages).</param>
-    /// <param name="onlyFetchMissingDetailPages">If true, only sessions with <see cref="DmSessionRecord.DetailFetched"/> == false are fetched; if false, every session is fetched.</param>
+    /// <param name="onlyFetchMissingDetailPages">If true, only sessions with <see cref="DmSessionRecord.NeedsDetail"/> are fetched; if false, every session is fetched.</param>
     public async Task<IReadOnlyDictionary<string, DmSessionRecord>> ScrapeAsync(
         string outputPath,
         double delaySeconds = 0.25,
@@ -125,7 +125,7 @@ public sealed class DmSessionScraper
         }
 
         var toFetch = onlyFetchMissingDetailPages
-            ? sessions.Values.Where(s => !s.DetailFetched).ToList()
+            ? sessions.Values.Where(s => s.NeedsDetail).ToList()
             : sessions.Values.ToList();
         var fetched = 0;
 
@@ -472,6 +472,7 @@ public sealed class DmSessionScraper
     /// <summary>
     /// Parses the magic items table on the detail page.
     /// Columns: Character, Name, Rarity, Location, Table, Result, Counts? (Character column present when @character is nil, which is always the case on the DM session show page).
+    /// The site's table has no tbody, and an item with notes is followed by a row holding only the notes in one wide cell.
     /// </summary>
     private static List<DmSessionMagicItem>? ParseMagicItemsTable(HtmlDocument doc)
     {
@@ -501,13 +502,20 @@ public sealed class DmSessionScraper
         if (magicTable == null || columnIndex == null) return null;
 
         var items = new List<DmSessionMagicItem>();
-        var rows = magicTable.SelectNodes(".//tbody//tr");
-        if (rows == null) return items;
+        var rows = magicTable.SelectNodes(".//tr");
+        if (rows == null) return null;
 
         foreach (var row in rows)
         {
             var cells = row.SelectNodes(".//td");
             if (cells == null || cells.Count == 0) continue;
+
+            if (cells.Count == 1 && cells[0].GetAttributeValue("colspan", 1) > 1)
+            {
+                if (items.Count > 0)
+                    items[^1].Notes = NullIfEmpty(CleanText(cells[0].InnerText));
+                continue;
+            }
 
             string? Get(string header) =>
                 columnIndex.TryGetValue(header, out var idx) && idx < cells.Count

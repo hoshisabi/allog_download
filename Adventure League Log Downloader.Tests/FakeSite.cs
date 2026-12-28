@@ -23,6 +23,10 @@ internal sealed class FakeSite : HttpMessageHandler
     public Dictionary<string, HttpStatusCode> CsvStatus { get; } = [];
     public List<string> CsvRequests { get; } = [];
 
+    /// <summary>DM session id → magic items HTML for its page (empty for none; see <see cref="ItemsTable"/>).</summary>
+    public Dictionary<string, string> DmSessions { get; } = [];
+    public List<string> DmDetailRequests { get; } = [];
+
     /// <summary>A signed-in session on this site.</summary>
     public IAdventurersLeagueAuth Auth() => new FakeAuth(this);
 
@@ -48,8 +52,40 @@ internal sealed class FakeSite : HttpMessageHandler
             });
         }
 
+        var dmPath = $"/users/{UserId}/dm_log_entries";
+        if (path == dmPath)
+            return Task.FromResult(Html(DmListPage()));
+        if (path.StartsWith(dmPath + "/", StringComparison.Ordinal))
+        {
+            var id = path[(dmPath.Length + 1)..];
+            DmDetailRequests.Add(id);
+            return Task.FromResult(Html(DmDetailPage(DmSessions[id])));
+        }
+
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
     }
+
+    private string DmListPage()
+    {
+        var rows = string.Concat(DmSessions.Keys.Select(id =>
+            $"<tr><td>2024-01-02</td><td>DDAL00-01</td><td>1</td><td></td><td></td><td></td><td><a title=\"Show Log Entry\" href=\"/users/{UserId}/dm_log_entries/{id}\">Show</a></td></tr>"));
+        return $"<html><body><div class=\"season9_format\"><table><tbody id=\"menu_items\">{rows}</tbody></table></div></body></html>";
+    }
+
+    private static string DmDetailPage(string items) =>
+        "<html><body>" +
+        "<div class=\"form-group col-md-4\"><strong>Adventure Title</strong> <br> DDAL00-01</div>" +
+        "<div class=\"form-group col-md-2\"><strong>GP +/-</strong> <br> 50</div>" +
+        items + "</body></html>";
+
+    /// <summary>Same shape as the site's <c>magic_items/_list.erb</c>: header and item rows directly in the table.</summary>
+    public static string ItemsTable(params string[] rows) =>
+        "<table><tr><th>Character</th><th>Name</th><th>Rarity</th><th>Location</th><th>Table</th><th>Result</th><th>Counts?</th></tr>" +
+        string.Concat(rows) + "</table>";
+
+    public static string ItemRow(params string[] cells) => $"<tr>{string.Concat(cells.Select(c => $"<td>{c}</td>"))}</tr>";
+
+    public static string ItemNotesRow(string notes) => $"<tr><td colspan=\"6\">{notes}</td></tr>";
 
     private string CharacterPage()
     {
