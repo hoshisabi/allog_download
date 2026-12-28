@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Adventure_League_Log_Downloader.Services;
@@ -152,6 +154,98 @@ public class CharacterListDownloadTests : IDisposable
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(CharacterCsvMode.All, ct: cts.Token));
         Assert.False(File.Exists(_jsonPath));
+    }
+
+    private async Task SavePreviousListAsync() =>
+        await CharacterJsonFile.SaveAsync(_jsonPath, new Dictionary<string, CharacterRecord>
+        {
+            ["zed1"] = new() { Id = "zed1", Name = "Zed" }
+        }, TestContext.Current.CancellationToken);
+
+    private async Task AssertFailsAndKeepsListAsync(string expectedMessage)
+    {
+        var before = File.ReadAllText(_jsonPath);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => RunAsync(CharacterCsvMode.All, ct: TestContext.Current.CancellationToken));
+        Assert.Contains(expectedMessage, ex.Message);
+        Assert.Equal(before, File.ReadAllText(_jsonPath));
+        Assert.Empty(_site.CsvRequests);
+    }
+
+    [Fact]
+    public async Task NoCharactersFound_KeepsPreviousList()
+    {
+        await SavePreviousListAsync();
+        _site.Characters.Clear();
+        await AssertFailsAndKeepsListAsync("The site returned no characters");
+    }
+
+    [Fact]
+    public async Task NoCharactersFound_WithoutPreviousList_SavesEmptyList()
+    {
+        _site.Characters.Clear();
+        var result = await RunAsync(CharacterCsvMode.All, ct: TestContext.Current.CancellationToken);
+        Assert.Empty(result.Characters);
+        Assert.True(File.Exists(_jsonPath));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ListPageHttpError_KeepsPreviousList(int failingPage)
+    {
+        await SavePreviousListAsync();
+        _site.Pages["/users/42/characters?page=1"] = () => FakeSite.Html(_site.CharacterPage(lastPage: 2));
+        _site.Pages[$"/users/42/characters?page={failingPage}"] = () => new HttpResponseMessage(HttpStatusCode.BadGateway);
+        await AssertFailsAndKeepsListAsync("HTTP 502");
+    }
+
+    [Fact]
+    public async Task EmptyPageInTheMiddleOfTheList_KeepsPreviousList()
+    {
+        await SavePreviousListAsync();
+        _site.Pages["/users/42/characters?page=1"] = () => FakeSite.Html(_site.CharacterPage(lastPage: 2));
+        await AssertFailsAndKeepsListAsync("page 2 of 2 had no characters");
+    }
+
+    [Fact]
+    public async Task WebPageInsteadOfCsv_CountsAsFailedAndKeepsExistingCsv()
+    {
+        File.WriteAllText(CsvPath("zed1"), "existing");
+        _site.CsvContent["zed1"] = () => new StringContent("<html>Sign in</html>", Encoding.UTF8, "text/html");
+
+        var result = await RunAsync(CharacterCsvMode.All, ct: TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, result.CsvFailed);
+        Assert.Equal("existing", File.ReadAllText(CsvPath("zed1")));
+    }
+
+    [Fact]
+    public async Task ConnectionLostDuringCsv_KeepsExistingCsvAndLeavesNoPartialFile()
+    {
+        File.WriteAllText(CsvPath("zed1"), "existing");
+        _site.CsvContent["zed1"] = () => new BrokenContent();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => RunAsync(CharacterCsvMode.All, ct: TestContext.Current.CancellationToken));
+
+        Assert.Equal("existing", File.ReadAllText(CsvPath("zed1")));
+        Assert.Empty(Directory.GetFiles(_dataDir, "*.tmp"));
+    }
+
+    /// <summary>Sends part of a CSV, then fails like a dropped connection.</summary>
+    private sealed class BrokenContent : HttpContent
+    {
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.WriteAsync("name,race"u8.ToArray());
+            throw new IOException("Connection lost.");
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
     }
 
     /// <summary>Reports inline, so the test sees every report before RunAsync returns.</summary>

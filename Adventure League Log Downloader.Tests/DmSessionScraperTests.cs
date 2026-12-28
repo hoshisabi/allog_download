@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Threading.Tasks;
 using Adventure_League_Log_Downloader.Services;
 
@@ -80,5 +82,33 @@ public class DmSessionScraperTests : IDisposable
 
         Assert.Equal(["100"], _site.DmDetailRequests);
         Assert.Equal(2, sessions["100"].MagicItems!.Count);
+    }
+
+    [Fact]
+    public async Task ListPageHttpError_KeepsSavedSessions()
+    {
+        await RunAsync();
+        var before = File.ReadAllText(_jsonPath);
+        _site.Pages["/users/42/dm_log_entries?page=1"] = () => new HttpResponseMessage(HttpStatusCode.BadGateway);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(RunAsync);
+
+        Assert.Contains("HTTP 502", ex.Message);
+        Assert.Equal(before, File.ReadAllText(_jsonPath));
+    }
+
+    [Fact]
+    public async Task DifferentPageInsteadOfSession_KeepsSavedDetailAndTriesAgainNextTime()
+    {
+        await DmSessionJsonFile.SaveAsync(_jsonPath, new Dictionary<string, DmSessionRecord>
+        {
+            ["100"] = new() { Id = "100", GpGained = "75", MagicItems = [], DetailFetched = true },
+        }, TestContext.Current.CancellationToken);
+        _site.Pages["/users/42/dm_log_entries/100"] = () => FakeSite.Html("<html><body>Sign in</body></html>");
+
+        var sessions = await RunAsync();
+
+        Assert.Equal("75", sessions["100"].GpGained);
+        Assert.True(sessions["100"].NeedsDetail);
     }
 }

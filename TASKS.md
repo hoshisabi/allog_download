@@ -14,7 +14,7 @@ Only this section is active. **Every other unchecked item in this file is parked
 
 - [x] R1. DM session magic items: read the item table on the DM session page. Of 600 saved sessions, 49 list items and all 49 have an empty `magicItems`. The site's table (`magic_items/_list.erb`) has no `<tbody>` and the parser requires one. The next download fetches the affected sessions again. Item notes are now kept too
 - [x] R2. Refresh character CSVs by default. The default was "only missing", so new sessions on a character that already had a CSV weren't downloaded. Existing users get the new default once: the setting is stored under a new name, because the old default was saved for everyone
-- [ ] R3. Keep saved data when a download fails: don't replace the character list with an empty or partial one, and don't leave partial or non-CSV files behind
+- [x] R3. Keep saved data when a download fails: don't replace the character list with an empty or partial one, and don't leave partial or non-CSV files behind. A list page that fails or comes back empty now stops the download before anything is saved
 - [ ] R4. Check against the live site: full character download, DM sessions with item details, Moonsea Codex import file
 - [ ] R5. Verify UI cleanup (details in section 2)
 - [ ] R6. README: what v0.3.0 adds, and that Windows may warn about an unsigned app

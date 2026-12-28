@@ -23,6 +23,12 @@ internal sealed class FakeSite : HttpMessageHandler
     public Dictionary<string, HttpStatusCode> CsvStatus { get; } = [];
     public List<string> CsvRequests { get; } = [];
 
+    /// <summary>Overrides the response for a character id's CSV, for failures other than a status code.</summary>
+    public Dictionary<string, Func<HttpContent>> CsvContent { get; } = [];
+
+    /// <summary>Overrides whole responses, keyed by path and query (for example <c>/users/42/characters?page=2</c>).</summary>
+    public Dictionary<string, Func<HttpResponseMessage>> Pages { get; } = [];
+
     /// <summary>DM session id → magic items HTML for its page (empty for none; see <see cref="ItemsTable"/>).</summary>
     public Dictionary<string, string> DmSessions { get; } = [];
     public List<string> DmDetailRequests { get; } = [];
@@ -36,6 +42,9 @@ internal sealed class FakeSite : HttpMessageHandler
         var path = request.RequestUri!.AbsolutePath;
         var query = request.RequestUri.Query;
 
+        if (Pages.TryGetValue(path + query, out var page))
+            return Task.FromResult(page());
+
         if (path == $"/users/{UserId}/characters")
             return Task.FromResult(Html(query == "?page=1" ? CharacterPage() : "<html><body><table><tbody></tbody></table></body></html>"));
 
@@ -46,6 +55,8 @@ internal sealed class FakeSite : HttpMessageHandler
             CsvRequests.Add(id);
             if (CsvStatus.TryGetValue(id, out var status))
                 return Task.FromResult(new HttpResponseMessage(status));
+            if (CsvContent.TryGetValue(id, out var content))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content() });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(CsvTestFixtures.StandardCharacterCsv, Encoding.UTF8, "text/csv")
@@ -87,14 +98,14 @@ internal sealed class FakeSite : HttpMessageHandler
 
     public static string ItemNotesRow(string notes) => $"<tr><td colspan=\"6\">{notes}</td></tr>";
 
-    private string CharacterPage()
+    public string CharacterPage(int lastPage = 1)
     {
         var rows = string.Concat(Characters.Select(c =>
             $"<tr><td>S10</td><td><a href=\"/characters/{c.Id}\">{c.Name}</a></td><td>Elf</td><td>Wizard</td><td>5</td><td></td></tr>"));
-        return $"<html><body><table><tbody>{rows}</tbody></table></body></html>";
+        return $"<html><body><table><tbody>{rows}</tbody></table><a href=\"?page={lastPage}\">Last</a></body></html>";
     }
 
-    private static HttpResponseMessage Html(string html) =>
+    public static HttpResponseMessage Html(string html) =>
         new(HttpStatusCode.OK) { Content = new StringContent(html, Encoding.UTF8, "text/html") };
 
     private sealed class FakeAuth(FakeSite site) : IAdventurersLeagueAuth

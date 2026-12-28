@@ -399,6 +399,7 @@ public partial class MainWindow : Window
         catch (OperationCanceledException)
         {
             StatusText.Text = "Cancelled.";
+            await ReloadPreviewFromSavedFileAsync();
             ApplyScrapeReport(new CharacterScrapeReport
             {
                 Phase = CharacterScrapePhase.Error,
@@ -410,6 +411,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "Error";
+            await ReloadPreviewFromSavedFileAsync();
             ApplyScrapeReport(new CharacterScrapeReport
             {
                 Phase = CharacterScrapePhase.Error,

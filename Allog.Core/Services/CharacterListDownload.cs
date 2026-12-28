@@ -61,7 +61,15 @@ public static class CharacterListDownload
         var outputPath = options.CharactersJsonPath;
         var scraper = new CharacterScraper(auth);
 
+        var previousById = await CharacterJsonFile.TryLoadDictionaryAsync(outputPath, ct);
         var results = await scraper.ScrapeAsync(options.DelaySeconds, progress, ct);
+
+        if (results.Count == 0 && previousById is { Count: > 0 })
+        {
+            throw new InvalidOperationException(
+                $"The site returned no characters, but your saved list has {previousById.Count}. The site may have changed. " +
+                $"Nothing was saved. If you did delete all your characters there, delete {Path.GetFileName(outputPath)} and download again.");
+        }
 
         var sorted = results.Values.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
         var dataDir = CharacterCsvDownloader.GetCharacterDataDirectory(outputPath);
@@ -79,7 +87,6 @@ public static class CharacterListDownload
             csvFailed = await csvDownloader.DownloadAllAsync(idsForCsv, dataDir, options.DelaySeconds, progress, sorted, ct);
         }
 
-        var previousById = await CharacterJsonFile.TryLoadDictionaryAsync(outputPath, ct);
         foreach (var c in sorted)
         {
             CharacterLogCsvReader.ApplyLatestSessionFromCsvIfPresent(c, outputPath);

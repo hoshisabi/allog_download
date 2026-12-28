@@ -23,7 +23,7 @@ public sealed class CharacterScraper
 
     /// <summary>
     /// Returns the maximum page number by inspecting the pagination and finding the ">>" link.
-    /// Defaults to 1 if not found or on non-200 responses.
+    /// Defaults to 1 if not found. Throws if the page can't be loaded.
     /// </summary>
     public async Task<int> GetMaxPageAsync(CancellationToken ct = default)
     {
@@ -33,9 +33,7 @@ public sealed class CharacterScraper
 
         using var resp = await client.GetAsync(url, ct);
         if (!resp.IsSuccessStatusCode)
-        {
-            return 1;
-        }
+            throw ListPageFailure($"page 1 returned HTTP {(int)resp.StatusCode}");
 
         var html = await resp.Content.ReadAsStringAsync(ct);
         return CharacterPageHtml.GetMaxPageNumber(html);
@@ -84,21 +82,11 @@ public sealed class CharacterScraper
             var url = $"https://www.adventurersleaguelog.com/users/{userId}/characters?page={page}";
             using var resp = await client.GetAsync(url, ct);
             if (!resp.IsSuccessStatusCode)
-            {
-                progress?.Report(new CharacterScrapeReport
-                {
-                    Phase = CharacterScrapePhase.Scraping,
-                    CurrentPage = page,
-                    TotalPages = maxPage,
-                    CharacterCount = _characters.Count,
-                    Characters = SnapshotCharacters(),
-                    Detail = $"Page {page} of {maxPage}: HTTP {(int)resp.StatusCode}; skipped."
-                });
-                continue;
-            }
+                throw ListPageFailure($"page {page} of {maxPage} returned HTTP {(int)resp.StatusCode}");
 
             var html = await resp.Content.ReadAsStringAsync(ct);
-            _ = ParseCharacterTable(html);
+            if (ParseCharacterTable(html) == 0 && maxPage > 1)
+                throw ListPageFailure($"page {page} of {maxPage} had no characters on it; the site may have changed");
 
             progress?.Report(new CharacterScrapeReport
             {
@@ -125,8 +113,9 @@ public sealed class CharacterScraper
                 ct.ThrowIfCancellationRequested();
                 var url = $"https://www.adventurersleaguelog.com/users/{userId}/characters?page={page}";
                 using var resp = await client.GetAsync(url, ct);
+                // The site answers a page past the end with an empty list, not an error.
                 if (!resp.IsSuccessStatusCode)
-                    break;
+                    throw ListPageFailure($"page {page} returned HTTP {(int)resp.StatusCode}");
                 var html = await resp.Content.ReadAsStringAsync(ct);
                 var parsed = ParseCharacterTable(html);
                 if (parsed <= 0)
@@ -152,6 +141,9 @@ public sealed class CharacterScraper
 
         return _characters;
     }
+
+    private static InvalidOperationException ListPageFailure(string reason) =>
+        new($"Couldn't read the whole character list: {reason}. Nothing was saved; your existing files are unchanged.");
 
     private List<CharacterRecord> SnapshotCharacters()
     {
@@ -181,7 +173,6 @@ public sealed class CharacterScraper
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
-        await using var fs = System.IO.File.Create(path);
-        await JsonSerializer.SerializeAsync(fs, _characters, options, ct);
+        await AtomicFile.WriteAsync(path, fs => JsonSerializer.SerializeAsync(fs, _characters, options, ct));
     }
 }

@@ -69,7 +69,6 @@ public sealed class SettingsService : ISettingsService
     public async Task SaveAsync(UserSettings settings)
     {
         Directory.CreateDirectory(_appFolder);
-        await using var fs = File.Create(SettingsPath);
-        await JsonSerializer.SerializeAsync(fs, settings, _jsonOptions);
+        await AtomicFile.WriteAsync(SettingsPath, fs => JsonSerializer.SerializeAsync(fs, settings, _jsonOptions));
     }
 }
